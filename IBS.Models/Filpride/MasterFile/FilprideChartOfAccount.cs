@@ -84,5 +84,34 @@ namespace IBS.Models.Filpride.MasterFile
         public ICollection<FilprideGLSubAccountBalance> SubAccountBalances { get; set; } = new List<FilprideGLSubAccountBalance>();
 
         #endregion
+
+        /// <summary>
+        /// Orders accounts depth-first: each parent is followed by its children.
+        /// Accounts whose parent is not in the input are treated as roots.
+        /// </summary>
+        public static List<FilprideChartOfAccount> OrderByHierarchy(IEnumerable<FilprideChartOfAccount> accounts)
+        {
+            var accountList = accounts.ToList();
+            var accountIds = accountList.Select(a => a.AccountId).ToHashSet();
+            var childrenByParent = accountList.ToLookup(a =>
+                a.ParentAccountId is { } parentId && accountIds.Contains(parentId) ? parentId : (int?)null);
+            var ordered = new List<FilprideChartOfAccount>(accountList.Count);
+
+            void AddChildren(int? parentId)
+            {
+                foreach (var account in childrenByParent[parentId]
+                             .OrderBy(a => string.IsNullOrEmpty(a.Priority))
+                             .ThenBy(a => a.Priority ?? string.Empty)
+                             .ThenBy(a => a.AccountNumber)
+                             .ThenBy(a => a.AccountId))
+                {
+                    ordered.Add(account);
+                    AddChildren(account.AccountId);
+                }
+            }
+
+            AddChildren(null);
+            return ordered;
+        }
     }
 }

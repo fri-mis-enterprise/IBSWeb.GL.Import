@@ -1266,7 +1266,7 @@ namespace IBSWeb.Areas.Filpride.Controllers
                                  decimal totalEndingDr = 0;
                                  decimal totalEndingCr = 0;
 
-                                foreach (var record in chartOfAccounts.OrderBy(a => string.IsNullOrEmpty(a.Priority)).ThenBy(a => a.Priority ?? string.Empty).ThenBy(a => a.AccountNumber))
+                                foreach (var record in FilprideChartOfAccount.OrderByHierarchy(chartOfAccounts))
                                 {
                                     var beginningDr = priorLedgers.Where(p => p.AccountNo == record.AccountNumber).Sum(p => p.Debit);
                                     var beginningCr = priorLedgers.Where(p => p.AccountNo == record.AccountNumber).Sum(p => p.Credit);
@@ -1391,7 +1391,6 @@ namespace IBSWeb.Areas.Filpride.Controllers
                 var trialBalance = await (
                     from totals in ledgerTotals
                     join account in accounts on totals.AccountId equals account.AccountId
-                    orderby account.Priority,account.AccountNumber
                     select new
                     {
                         Account = account,
@@ -1406,6 +1405,16 @@ namespace IBSWeb.Areas.Filpride.Controllers
                     TempData["info"] = "No Record Found";
                     return RedirectToAction(nameof(TrialBalanceReport));
                 }
+
+                // Order against the full chart so accounts sit under their ancestors even when those have no entries
+                var hierarchyIndex = FilprideChartOfAccount
+                    .OrderByHierarchy(await accounts.ToListAsync(cancellationToken))
+                    .Select((account, index) => (account.AccountId, index))
+                    .ToDictionary(x => x.AccountId, x => x.index);
+
+                trialBalance = trialBalance
+                    .OrderBy(tb => hierarchyIndex[tb.Account.AccountId])
+                    .ToList();
 
                 var reportSections = new[]
                 {

@@ -358,11 +358,9 @@ namespace IBSWeb.Areas.Filpride.Controllers
             string extractedBy,
             CancellationToken cancellationToken)
         {
-            var chartOfAccounts = (await _unitOfWork.FilprideChartOfAccount
-                    .GetAllAsyncIgnoreQueryFilters(cancellationToken: cancellationToken))
-                .OrderBy(x => x.AccountNumber)
-                .ThenBy(x => x.AccountId)
-                .ToList();
+            var chartOfAccounts = FilprideChartOfAccount.OrderByHierarchy(
+                await _unitOfWork.FilprideChartOfAccount
+                    .GetAllAsyncIgnoreQueryFilters(cancellationToken: cancellationToken));
 
             if (!chartOfAccounts.Any())
             {
